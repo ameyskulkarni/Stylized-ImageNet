@@ -7,7 +7,7 @@ import torch.nn as nn
 import torch.utils.data as data
 from PIL import Image
 from tensorboardX import SummaryWriter
-from torch.autograd import Variable
+# Removed Variable import
 from torchvision import transforms
 from tqdm import tqdm
 
@@ -119,8 +119,9 @@ optimizer = torch.optim.Adam(network.decoder.parameters(), lr=args.lr)
 
 for i in tqdm(range(args.max_iter)):
     adjust_learning_rate(optimizer, iteration_count=i)
-    content_images = Variable(next(content_iter).cuda())
-    style_images = Variable(next(style_iter).cuda())
+    # FIXED: No Variable needed
+    content_images = next(content_iter).cuda()
+    style_images = next(style_iter).cuda()
     loss_c, loss_s = network(content_images, style_images)
     loss_c = args.content_weight * loss_c
     loss_s = args.style_weight * loss_s
@@ -130,8 +131,9 @@ for i in tqdm(range(args.max_iter)):
     loss.backward()
     optimizer.step()
 
-    writer.add_scalar('loss_content', loss_c.data.cpu()[0], i + 1)
-    writer.add_scalar('loss_style', loss_s.data.cpu()[0], i + 1)
+    # FIXED: Use .item() instead of .data.cpu()[0]
+    writer.add_scalar('loss_content', loss_c.item(), i + 1)
+    writer.add_scalar('loss_style', loss_s.item(), i + 1)
 
     if (i + 1) % args.save_model_interval == 0 or (i + 1) == args.max_iter:
         torch.save(

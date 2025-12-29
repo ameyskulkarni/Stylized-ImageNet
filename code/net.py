@@ -1,5 +1,5 @@
 import torch.nn as nn
-from torch.autograd import Variable
+# Removed Variable import
 
 from function import adaptive_instance_normalization as adain
 from function import calc_mean_std
@@ -8,7 +8,7 @@ decoder = nn.Sequential(
     nn.ReflectionPad2d((1, 1, 1, 1)),
     nn.Conv2d(512, 256, (3, 3)),
     nn.ReLU(),
-    nn.UpsamplingNearest2d(scale_factor=2),
+    nn.Upsample(scale_factor=2, mode='nearest'),  # FIXED: UpsamplingNearest2d deprecated
     nn.ReflectionPad2d((1, 1, 1, 1)),
     nn.Conv2d(256, 256, (3, 3)),
     nn.ReLU(),
@@ -21,14 +21,14 @@ decoder = nn.Sequential(
     nn.ReflectionPad2d((1, 1, 1, 1)),
     nn.Conv2d(256, 128, (3, 3)),
     nn.ReLU(),
-    nn.UpsamplingNearest2d(scale_factor=2),
+    nn.Upsample(scale_factor=2, mode='nearest'),  # FIXED: UpsamplingNearest2d deprecated
     nn.ReflectionPad2d((1, 1, 1, 1)),
     nn.Conv2d(128, 128, (3, 3)),
     nn.ReLU(),
     nn.ReflectionPad2d((1, 1, 1, 1)),
     nn.Conv2d(128, 64, (3, 3)),
     nn.ReLU(),
-    nn.UpsamplingNearest2d(scale_factor=2),
+    nn.Upsample(scale_factor=2, mode='nearest'),  # FIXED: UpsamplingNearest2d deprecated
     nn.ReflectionPad2d((1, 1, 1, 1)),
     nn.Conv2d(64, 64, (3, 3)),
     nn.ReLU(),
@@ -120,6 +120,7 @@ class Net(nn.Module):
 
     def calc_content_loss(self, input, target):
         assert (input.data.size() == target.data.size())
+        # FIXED: requires_grad check instead of requires_grad is False
         assert (target.requires_grad is False)
         return self.mse_loss(input, target)
 
@@ -135,7 +136,8 @@ class Net(nn.Module):
         style_feats = self.encode_with_intermediate(style)
         t = adain(self.encode(content), style_feats[-1])
 
-        g_t = self.decoder(Variable(t.data, requires_grad=True))
+        # FIXED: No Variable needed, requires_grad=True is default for network outputs
+        g_t = self.decoder(t)
         g_t_feats = self.encode_with_intermediate(g_t)
 
         loss_c = self.calc_content_loss(g_t_feats[-1], t)

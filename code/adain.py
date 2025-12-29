@@ -4,13 +4,14 @@ PyTorch implementation of Arbitrary Style Transfer in Real-time with Adaptive In
 
 This code is based on the following github repo: https://github.com/naoto0804/pytorch-AdaIN
 (cloned on 22nd Feb 2018, commit 1a059f43ef5f67eb42daacb60869ed04b7c4c4c7)
+
+FIXED FOR MODERN PYTORCH
 """
 
 import os
 import sys
 import torch
-from torch.autograd import Variable
-from torchvision.utils import save_image
+# Removed Variable import - no longer needed
 from torchvision import transforms
 import torch.nn as nn
 from PIL import Image
@@ -33,7 +34,7 @@ def crop_square_and_downsample(img, downsize_size=(g.IMG_SIZE, g.IMG_SIZE)):
     right = left + new_size
     bottom = top + new_size
     img = img.crop(box=(left, top, right, bottom))
-    img.thumbnail(downsize_size, Image.ANTIALIAS)
+    img.thumbnail(downsize_size, Image.LANCZOS)
     return img
 
 
@@ -177,22 +178,24 @@ class AdaIN(StyleTransferer):
         content_tensor = content_tensor.cuda()
         output_tensor = torch.FloatTensor(content_tensor.size()).zero_()
 
-        for i in range(batch_size):
+        # FIXED: Use torch.no_grad() instead of volatile=True
+        with torch.no_grad():
+            for i in range(batch_size):
 
-            # convert style to variable
-            style = style_tensor[i,:,:,:]
-            if transform_style:
-                style = self.style_transforms(style)
-            style = Variable(style.unsqueeze(0), volatile=True)
+                # convert style to tensor (no Variable needed)
+                style = style_tensor[i,:,:,:]
+                if transform_style:
+                    style = self.style_transforms(style)
+                style = style.unsqueeze(0)
 
-            # convert content to variable
-            content = content_tensor[i,:,:,:]
-            content = Variable(content.unsqueeze(0), volatile = True)
-            
-            # call new_transfer_single_style
-            output_tensor[i,:,:,:] = self.transfer_single_style(style_variable = style,
-                                              content_variable = content,
-                                              output_to_cpu = output_to_cpu)
+                # convert content to tensor (no Variable needed)
+                content = content_tensor[i,:,:,:]
+                content = content.unsqueeze(0)
+                
+                # call new_transfer_single_style
+                output_tensor[i,:,:,:] = self.transfer_single_style(style_variable = style,
+                                                  content_variable = content,
+                                                  output_to_cpu = output_to_cpu)
 
         # return output tensor
         return output_tensor
@@ -203,8 +206,8 @@ class AdaIN(StyleTransferer):
         """Given style and content: transfer!
 
         Keyword arguments:
-        style_variable -- a torch.autograd.variable.Variable with the style image
-        content_variable -- a torch.autograd.variable.Variable with the content image
+        style_variable -- tensor with the style image (name kept for compatibility)
+        content_variable -- tensor with the content image (name kept for compatibility)
         output_to_cpu -- a boolean indicating whether the return value should be
                          set to .cpu()
 
@@ -212,8 +215,9 @@ class AdaIN(StyleTransferer):
         output_tensor -- a torch.FloatTensor with the transferred image
         """
 
+        # FIXED: No need for .data with modern PyTorch
         output_tensor = self.transfer_helper(style_variable, content_variable, 
-                                    alpha = self.args.alpha).data
+                                    alpha = self.args.alpha)
 
         if output_to_cpu:
             output_tensor = output_tensor.cpu()
@@ -226,8 +230,8 @@ class AdaIN(StyleTransferer):
         """Helper method for style transfer.
 
         Keyword arguments:
-        style -- a torch.autograd.variable.Variable with the style image
-        content -- a torch.autograd.variable.Variable with the content image
+        style -- tensor with the style image
+        content -- tensor with the content image
         alpha --
         interpolation_weights --
 
@@ -240,8 +244,8 @@ class AdaIN(StyleTransferer):
         style_f = self.vgg(style)
         if interpolation_weights:
             _, C, H, W = content_f.size()
-            feat = Variable(torch.FloatTensor(1, C, H, W).zero_().cuda(),
-                            volatile=True)
+            # FIXED: No Variable needed, no volatile parameter
+            feat = torch.FloatTensor(1, C, H, W).zero_().cuda()
             base_feat = adaptive_instance_normalization(content_f, style_f)
             for i, w in enumerate(interpolation_weights):
                 feat = feat + w * base_feat[i:i + 1]
@@ -250,5 +254,3 @@ class AdaIN(StyleTransferer):
             feat = adaptive_instance_normalization(content_f, style_f)
         feat = feat * alpha + content_f * (1 - alpha)
         return self.decoder(feat)
-
-

@@ -37,6 +37,7 @@ def preprocess_directory(sourcedir,
     for i, img_name in enumerate(sorted(os.listdir(sourcedir))):
   
         src = os.path.join(sourcedir, img_name)
+        print(f"src image name: {src}")
         is_corrupt = False
         try:
             image = Image.open(src)
